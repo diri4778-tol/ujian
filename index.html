@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CBT TKJ</title>
+
+<style>
+body{
+    margin:0;
+    font-family:Arial, sans-serif;
+    background:#eef2f7;
+}
+
+/* LOGIN */
+.login{
+    max-width:400px;
+    margin:80px auto;
+    background:white;
+    padding:25px;
+    border-radius:8px;
+}
+.login h3{text-align:center;}
+.login input,.login button{
+    width:100%;
+    padding:12px;
+    margin-top:10px;
+}
+.login button{
+    background:#1e40af;
+    color:white;
+    border:none;
+}
+
+/* HEADER */
+.header{
+    background:#1e40af;
+    color:white;
+    padding:12px;
+    display:flex;
+    justify-content:space-between;
+}
+.timer{
+    background:#facc15;
+    color:black;
+    padding:5px 15px;
+    border-radius:5px;
+    font-weight:bold;
+}
+
+/* MAIN */
+.main{
+    max-width:1100px;
+    margin:15px auto;
+    display:flex;
+    gap:15px;
+}
+.soal-box{
+    flex:3;
+    background:white;
+    padding:20px;
+    border-radius:8px;
+}
+.soal{
+    font-size:18px;
+    margin-bottom:15px;
+}
+.opsi{
+    background:#f3f4f6;
+    padding:12px;
+    margin-bottom:10px;
+    border-radius:5px;
+}
+
+/* BENAR SALAH */
+.benar{background:#22c55e!important;color:white;}
+.salah{background:#ef4444!important;color:white;}
+
+.panel{
+    flex:1;
+    background:white;
+    padding:15px;
+    border-radius:8px;
+}
+.nomor{
+    display:grid;
+    grid-template-columns:repeat(5,1fr);
+    gap:8px;
+}
+.nomor button{
+    padding:10px;
+    border:none;
+    border-radius:5px;
+}
+.aktif{background:#2563eb;color:white;}
+.terjawab{background:#22c55e;color:white;}
+
+.nav{
+    display:flex;
+    justify-content:space-between;
+    margin-top:15px;
+}
+button{
+    padding:10px;
+    border:none;
+    background:#2563eb;
+    color:white;
+    border-radius:5px;
+}
+.warning{
+    color:red;
+    font-weight:bold;
+}
+
+/* HP MODE */
+@media(max-width:768px){
+    .main{flex-direction:column;}
+    .panel{order:-1;}
+    .nomor{grid-template-columns:repeat(10,1fr);}
+}
+</style>
+</head>
+
+<body>
+
+<!-- LOGIN -->
+<div class="login" id="login">
+    <h3>LOGIN PESERTA</h3>
+    <input id="nama" placeholder="Nama">
+    <input id="nis" placeholder="NIS">
+    <input id="kelas" placeholder="Kelas">
+    <button onclick="mulai()">MULAI UJIAN</button>
+</div>
+
+<!-- CBT -->
+<div id="cbt" style="display:none;">
+<div class="header">
+    <div id="peserta"></div>
+    <div class="timer">Waktu: <span id="waktu">10:00</span></div>
+</div>
+
+<div class="main">
+    <div class="soal-box">
+        <div class="soal" id="soal"></div>
+        <div id="opsi"></div>
+        <div class="warning" id="warning"></div>
+
+        <div class="nav">
+            <button onclick="prev()">Sebelumnya</button>
+            <button onclick="next()">Selanjutnya</button>
+            <button onclick="selesai()">Selesai</button>
+        </div>
+    </div>
+
+    <div class="panel">
+        <h4>Nomor Soal</h4>
+        <div class="nomor" id="panel"></div>
+    </div>
+</div>
+</div>
+
+<div class="login" id="hasil" style="display:none;"></div>
+
+<script>
+/* FULLSCREEN */
+function fullscreen(){
+    document.documentElement.requestFullscreen();
+}
+
+/* SHUFFLE */
+function shuffle(a){return a.sort(()=>Math.random()-0.5);}
+
+/* BANK SOAL */
+let soalAsli=[
+ {q:"Perangkat penghubung LAN adalah?",o:["Router","Switch","Modem","Repeater"],a:"Switch"},
+ {q:"Kepanjangan LAN adalah?",o:["Local Area Network","Large Area Network","Long Area Network","Line Area Network"],a:"Local Area Network"},
+ {q:"IPv4 terdiri dari?",o:["16 bit","32 bit","64 bit","128 bit"],a:"32 bit"},
+ {q:"Kabel UTP memiliki berapa pasang?",o:["2","3","4","5"],a:"4"},
+ {q:"Pemancar WiFi disebut?",o:["Hub","Switch","Access Point","NIC"],a:"Access Point"},
+ {q:"Topologi bintang?",o:["Bus","Ring","Star","Mesh"],a:"Star"},
+ {q:"Fungsi router?",o:["Menghubungkan jaringan","Penyimpanan","Penguat","Printer"],a:"Menghubungkan jaringan"},
+ {q:"OSI Layer berjumlah?",o:["5","6","7","8"],a:"7"},
+ {q:"Hardware jaringan?",o:["Windows","Linux","Switch","Android"],a:"Switch"},
+ {q:"Protokol web?",o:["FTP","HTTP","SMTP","POP3"],a:"HTTP"}
+];
+
+/* RANDOM */
+let soal=shuffle(soalAsli).map(s=>({q:s.q,o:shuffle([...s.o]),a:s.a}));
+
+let idx=0;
+let jawab=Array(10).fill(null);
+let selesaiFlag=false;
+
+/* MULAI */
+function mulai(){
+    if(!nama.value) return alert("Lengkapi data!");
+    login.style.display="none";
+    cbt.style.display="block";
+    peserta.innerText=`${nama.value} | ${nis.value} | ${kelas.value}`;
+    fullscreen();
+    render();
+    timer();
+}
+
+/* RENDER */
+function render(){
+    let s=soal[idx];
+    soalElem.innerText=(idx+1)+". "+s.q;
+    let h="";
+    s.o.forEach(o=>{
+        let cls="";
+        if(selesaiFlag){
+            if(o===s.a) cls="benar";
+            else if(jawab[idx]===o) cls="salah";
+        }
+        h+=`
+        <div class="opsi ${cls}">
+            <label>
+            <input type="radio" name="opsi"
+            ${jawab[idx]==o?"checked":""}
+            ${selesaiFlag?"disabled":""}
+            onclick="jawab[${idx}]='${o}';panel();">
+            ${o}
+            </label>
+        </div>`;
+    });
+    opsi.innerHTML=h;
+    panel();
+}
+
+/* PANEL */
+function panel(){
+    let p="";
+    for(let i=0;i<10;i++){
+        let c="";
+        if(jawab[i]) c="terjawab";
+        if(i==idx) c="aktif";
+        p+=`<button class="${c}" onclick="idx=${i};render();">${i+1}</button>`;
+    }
+    panelElem.innerHTML=p;
+}
+
+function next(){if(idx<9){idx++;render();}}
+function prev(){if(idx>0){idx--;render();}}
+
+/* TIMER */
+let waktu=600;
+function timer(){
+setInterval(()=>{
+    let m=Math.floor(waktu/60),d=waktu%60;
+    waktu--;
+    waktuElem.innerText=`${m.toString().padStart(2,"0")}:${d.toString().padStart(2,"0")}`;
+    if(waktu<0) selesai();
+},1000);
+}
+
+/* AUTO SUBMIT */
+document.addEventListener("fullscreenchange",()=>{
+    if(!document.fullscreenElement&&!selesaiFlag){
+        alert("Keluar fullscreen!");
+        selesai();
+    }
+});
+
+/* SELESAI */
+function selesai(){
+    if(selesaiFlag) return;
+    selesaiFlag=true;
+
+    let nilai=0;
+    let detail="<h3>HASIL UJIAN</h3>";
+    soal.forEach((s,i)=>{
+        let p=jawab[i]??"Tidak dijawab";
+        let benar=s.a;
+        let ok=p===benar;
+        if(ok) nilai+=10;
+
+        detail+=`
+        <div style="margin-bottom:10px;padding:10px;
+        background:${ok?'#dcfce7':'#fee2e2'}">
+        <b>${i+1}. ${s.q}</b><br>
+        Jawaban kamu: <b style="color:${ok?'green':'red'}">${p}</b><br>
+        Jawaban benar: <b style="color:green">${benar}</b>
+        </div>`;
+    });
+
+    cbt.style.display="none";
+    hasil.style.display="block";
+    hasil.innerHTML=`<h2>Nilai Akhir: ${nilai}</h2>`+detail;
+}
+
+/* ELEM */
+const soalElem=document.getElementById("soal");
+const opsi=document.getElementById("opsi");
+const panelElem=document.getElementById("panel");
+const waktuElem=document.getElementById("waktu");
+const warning=document.getElementById("warning");
+</script>
+
+</body>
+</html>
